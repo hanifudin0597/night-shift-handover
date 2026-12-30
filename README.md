@@ -48,7 +48,22 @@ Evaluates the live Gemini pipeline across:
 }
 ```
 
+### Live Deployment
+
+- **Browser View**: https://night-shift-handover-xi.vercel.app
+- **API Endpoint**: `POST https://night-shift-handover-xi.vercel.app/handover`
+- **Health Check**: `GET https://night-shift-handover-xi.vercel.app/health`
+
 ### Sample `curl`
+
+Deployed (production):
+
+```bash
+curl -sS https://night-shift-handover-xi.vercel.app/sample-data/sample-request.json \
+  | curl -sS -X POST https://night-shift-handover-xi.vercel.app/handover \
+      -H "Content-Type: application/json" \
+      --data-binary @-
+```
 
 Local:
 
@@ -56,15 +71,6 @@ Local:
 curl -sS -X POST http://localhost:3001/handover \
   -H "Content-Type: application/json" \
   --data-binary @public/sample-data/sample-request.json
-```
-
-Deployed (replace `<DEPLOYED_URL>`):
-
-```bash
-curl -sS https://<DEPLOYED_URL>/sample-data/sample-request.json \
-  | curl -sS -X POST https://<DEPLOYED_URL>/handover \
-      -H "Content-Type: application/json" \
-      --data-binary @-
 ```
 
 ### Response Fields
