@@ -185,6 +185,16 @@ export function isUnconfirmedAcuteSafetyRecord(rec: FeedRecord): boolean {
   return !VERIFIED_EMERGENCY_CLEARANCE_RX.test(rec.text);
 }
 
+const HELD_AWAITING_HANDOVER_RX =
+  /\b(?:holding\s+(?:a|an|the)?\s*(?:parcel|package|item|luggage|bag|key|delivery|letter|mail|passport)|awaiting\s+(?:pickup|collection|guest)|left\s+at\s+(?:front\s+desk|reception)\s+for)\b/i;
+
+const HANDED_OVER_RX = /\b(?:collected|picked\s+up|handed\s+over|delivered\s+to\s+guest|claimed)\b/i;
+
+/** Detects records marked "resolved" that still describe an item held at reception awaiting handover. */
+export function hasUnfinishedDeskHandover(rec: FeedRecord): boolean {
+  return HELD_AWAITING_HANDOVER_RX.test(rec.text) && !HANDED_OVER_RX.test(rec.text);
+}
+
 /**
  * Deterministic defense-in-depth escalation rule for open threads.
  * Guarantees human safety/medical red flags (e.g. chest pain) and open statutory compliance
@@ -312,6 +322,15 @@ export function verifyThreadBatch(batch: ThreadBatch, ctx: AuditContext): string
     for (const missingCheckIn of findOmittedCheckInContext(thread, ctx)) {
       defects.push(
         `${tag} raises a room ${missingCheckIn.room} stay/occupancy discrepancy without citing check-in record ${missingCheckIn.id}; add ${missingCheckIn.id} and extract its stated checkout date.`,
+      );
+    }
+
+    // Prevent merging distinct check_in_issue (identity/OTA) and deposit_issue (payment) tasks into one thread
+    const hasCheckInIssue = cited.some((r) => r.eventType === "check_in_issue");
+    const hasDepositIssue = cited.some((r) => r.eventType === "deposit_issue");
+    if (hasCheckInIssue && hasDepositIssue) {
+      defects.push(
+        `${tag} merges a check_in_issue and a deposit_issue into one thread; split identity/OTA verification and unpaid deposit collection into two separate threads.`,
       );
     }
   });

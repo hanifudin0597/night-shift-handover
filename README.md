@@ -92,6 +92,6 @@ Logs are JSONL emitted to stdout (`src/server/logger.ts`) and correlated via `X-
 
 ## Vercel Deployment
 
-`vercel.json` builds the React SPA (`dist/web`) via Vite and routes `POST /handover` and `GET /health` to `api/index.ts`. Set `GEMINI_API_KEY` in Vercel environment variables (optionally `GEMINI_MODEL` and `GEMINI_FALLBACK_MODEL`).
+`vercel.json` builds the React SPA (`dist/web`) via Vite and routes `POST /handover` and `GET /health` to `api/index.ts` (`maxDuration: 120` under Fluid Compute). Set `GEMINI_API_KEY` in Vercel environment variables (optionally `GEMINI_MODELS=gemini-3.1-flash-lite,gemini-3.6-flash,gemini-3.5-flash-lite`).
 
 See [ARCHITECTURE.md](ARCHITECTURE.md), [DECISIONS.md](DECISIONS.md), and [AGENTS.md](AGENTS.md) for engineering details.

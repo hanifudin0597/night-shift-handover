@@ -19,14 +19,35 @@ export type ModelCompleteFn = (params: {
   responseJsonSchema: Record<string, unknown>;
 }) => Promise<string>;
 
-const DEFAULT_PRIMARY_MODEL = "gemini-2.5-flash";
-const DEFAULT_FALLBACK_MODEL = "gemini-2.5-flash-lite";
+const DEFAULT_MODEL_CHAIN = [
+  "gemini-3.1-flash-lite",
+  "gemini-3.6-flash",
+  "gemini-3.5-flash-lite",
+];
 const REQUEST_TIMEOUT_MS = 45_000;
 
 export function getConfiguredModels(): string[] {
-  const primary = process.env.GEMINI_MODEL?.trim() || DEFAULT_PRIMARY_MODEL;
-  const fallback = process.env.GEMINI_FALLBACK_MODEL?.trim() || DEFAULT_FALLBACK_MODEL;
-  return [...new Set([primary, fallback].filter(Boolean))];
+  const listEnv = process.env.GEMINI_MODELS?.trim();
+  if (listEnv) {
+    const parsed = listEnv.split(",").map((m) => m.trim()).filter(Boolean);
+    if (parsed.length > 0) return [...new Set(parsed)];
+  }
+  const primary = process.env.GEMINI_MODEL?.trim();
+  const fallback = process.env.GEMINI_FALLBACK_MODEL?.trim();
+  if (primary || fallback) {
+    return [...new Set([primary, fallback].filter((m): m is string => Boolean(m)))];
+  }
+  return [...DEFAULT_MODEL_CHAIN];
+}
+
+function buildThinkingConfig(model: string): Record<string, unknown> | undefined {
+  if (model.startsWith("gemini-2.5")) {
+    return { thinkingBudget: 0 };
+  }
+  if (/^gemini-(?:3|4)/.test(model)) {
+    return { thinkingLevel: "low" };
+  }
+  return undefined;
 }
 
 function sleep(ms: number): Promise<void> {
@@ -35,7 +56,7 @@ function sleep(ms: number): Promise<void> {
 
 /**
  * Native Google Gemini API REST client with strict JSON Schema output (`responseJsonSchema`),
- * temperature 0 for repeatability, timeout guards, and transient 429/503 backoff.
+ * temperature 0 for repeatability, bounded thinking for serverless latency, and transient backoff.
  */
 export const callGemini: ModelCompleteFn = async ({
   systemInstruction,
@@ -49,6 +70,7 @@ export const callGemini: ModelCompleteFn = async ({
   }
 
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+  const thinkingConfig = buildThinkingConfig(model);
 
   const payload = {
     systemInstruction: {
@@ -60,15 +82,14 @@ export const callGemini: ModelCompleteFn = async ({
     })),
     generationConfig: {
       temperature: 0,
-      maxOutputTokens: 8192,
+      maxOutputTokens: 32_768,
       responseMimeType: "application/json",
       responseJsonSchema,
-      // Keep thinking budget bounded so Vercel 60s serverless timeouts are never hit
-      ...(model.startsWith("gemini-2.5") ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
+      ...(thinkingConfig ? { thinkingConfig } : {}),
     },
   };
 
-  const maxAttempts = 3;
+  const maxAttempts = 2;
   let lastError = "Unknown provider error";
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
@@ -84,10 +105,12 @@ export const callGemini: ModelCompleteFn = async ({
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
     } catch (err) {
+      const isTimeout =
+        err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError");
       const msg = err instanceof Error ? err.message : String(err);
       lastError = `Network/timeout error calling ${model}: ${msg}`;
-      if (attempt < maxAttempts) {
-        await sleep(attempt * 1500);
+      if (!isTimeout && attempt < maxAttempts) {
+        await sleep(1500);
         continue;
       }
       throw new GenerationError(lastError, 502);
@@ -96,12 +119,11 @@ export const callGemini: ModelCompleteFn = async ({
     if (res.status === 429 || res.status === 503 || res.status === 500) {
       const errText = await res.text().catch(() => "");
       lastError = `Gemini ${model} returned HTTP ${res.status}`;
-      // Daily quota exhaustion will not recover in seconds — fail fast to fallback model
       if (/quota|daily|exceeded/i.test(errText) && res.status === 429) {
         throw new GenerationError(`Gemini ${model} quota exceeded.`, 502);
       }
       if (attempt < maxAttempts) {
-        await sleep(attempt * 2000);
+        await sleep(2000);
         continue;
       }
       throw new GenerationError(lastError, 502);
@@ -118,12 +140,17 @@ export const callGemini: ModelCompleteFn = async ({
     const data = (await res.json()) as {
       candidates?: Array<{
         finishReason?: string;
-        content?: { parts?: Array<{ text?: string }> };
+        content?: { parts?: Array<{ text?: string; thought?: boolean }> };
       }>;
     };
 
     const candidate = data.candidates?.[0];
-    const text = candidate?.content?.parts?.map((p) => p.text ?? "").join("").trim();
+    const text = candidate?.content?.parts
+      ?.filter((p) => !p.thought)
+      .map((p) => p.text ?? "")
+      .join("")
+      .trim();
+
     if (!text) {
       throw new GenerationError(
         `Gemini ${model} returned empty content (finishReason=${candidate?.finishReason ?? "none"}).`,

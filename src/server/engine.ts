@@ -28,6 +28,7 @@ import {
   findOmittedCheckInContext,
   hasExcessiveFreeTextBundling,
   hasOpenRecordedStatus,
+  hasUnfinishedDeskHandover,
   isUnconfirmedAcuteSafetyRecord,
   type ScheduleMention,
 } from "./grounding.js";
@@ -258,6 +259,14 @@ export function reconcileThread(
       });
     }
 
+    // Items still being held at front desk cannot be treated as completed context_only
+    if (
+      (transition === "confirmed_closed" || transition === "context_only") &&
+      hasUnfinishedDeskHandover(rec)
+    ) {
+      transition = "report";
+    }
+
     if (
       hasOpenRecordedStatus(rec) ||
       (transition !== "confirmed_closed" && transition !== "context_only")
@@ -352,7 +361,7 @@ export function reconcileThread(
       }
     }
 
-    // Fallback: inspect explicit checkout dates inside linked check_in records
+    // Fallback: inspect explicit checkout dates inside linked check_in records, or same-shift early checkout requests
     if (!dueThisMorning) {
       for (const rec of cited) {
         if (
@@ -363,6 +372,13 @@ export function reconcileThread(
           const dates = findCalendarDates(rec.text, rec.handoverMorning ?? ctx.morningDate);
           if (dates.includes(ctx.morningDate)) dueThisMorning = true;
         }
+        if (
+          rec.origin === "structured" &&
+          rec.eventType === "early_checkout_request" &&
+          rec.handoverMorning === ctx.morningDate
+        ) {
+          dueThisMorning = true;
+        }
       }
     }
 
@@ -371,8 +387,11 @@ export function reconcileThread(
 
   // Risk & priority resolution
   const activeRisks = new Set<RiskLevel>();
+  const isDisputedCharge = orderedSteps.some((s) => s.transition === "disputed_reopen");
   for (const risk of thread.riskEvidence) {
     if (excerptMatchesSource(risk, thread, ctx.recordById)) {
+      // A contested charge that was already applied is a dispute to investigate, not an uncollected payment
+      if (risk.risk === "uncollected_payment" && isDisputedCharge) continue;
       activeRisks.add(risk.risk);
     }
   }

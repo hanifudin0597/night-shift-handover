@@ -151,7 +151,7 @@ EXTRACTION GUIDELINES:
    - Link structured events and free-text notes referring to the same repair, billing dispute, compliance backlog, or stay/occupancy discrepancy.
    - Consult "shared_room_references" to spot earlier check-ins or records connected to a later note.
    - IMPORTANT: If a later observation contradicts a room's recorded stay (e.g., system shows guest in-house but room looks empty), include BOTH the earlier check-in record (transition: "context_only") and the contradicting note (transition: "report") in the same thread.
-   - Keep distinct matters for the same room separate (e.g., booking-name verification vs. uncollected deposit).
+   - Keep distinct operational tasks for the same room in SEPARATE threads. Specifically, NEVER combine a booking/OTA identity verification ("check_in_issue") with an unpaid deposit ("deposit_issue") — they are separate tasks for different teams even when they share a room and guest.
    - Never merge unrelated free-text bullets into one thread.
 
 2. TIMELINE TRANSITIONS:
@@ -173,15 +173,15 @@ EXTRACTION GUIDELINES:
    - Do not use relative date words ("today", "tomorrow", "tonight", "this morning", "yesterday") in narrative or nextStep; code resolves exact dates separately.
 
 5. RISK EVIDENCE (exact verbatim excerpt in the source's original language):
-   - life_safety_medical: HIGHEST PRIORITY. Acute or red-flag medical symptoms or safety/security threats — chest pain, chest tightness, breathing trouble, fainting/collapse, severe bleeding/injury, allergic reaction, fire/smoke/gas smell, assault, weapon, intruder, missing vulnerable person — even if the guest declined an ambulance or plans to wait until morning. (Do not apply to mild unspecified unwellness where the guest reported feeling okay and no acute symptoms are described.)
-   - facility_safety_hazard: Ongoing physical hazard (active water leak/slip risk, exposed electrical hazard, unsecured exterior lock).
+   - life_safety_medical: HIGHEST PRIORITY. ONLY for acute/red-flag medical symptoms or immediate life-safety/security threats — chest pain, chest tightness, breathing trouble, fainting/collapse, severe bleeding/injury, allergic reaction, fire/smoke/gas smell, assault, weapon, intruder, missing vulnerable person — even if the guest declined an ambulance or plans to wait until morning. NEVER apply to general mild unwellness ("felt unwell", "asked for medication", "said okay", "logged for awareness") when NO acute red-flag symptom is stated.
+   - facility_safety_hazard: Ongoing physical hazard posing active risk of injury or property damage right now (active water leak/slip risk, exposed electrical hazard, unsecured exterior lock). Do NOT apply to routine non-hazardous appliance or HVAC/aircon faults in an unoccupied out-of-order room.
    - guest_imminently_blocked: Guest blocked from room, passport, cash, travel documents, or departure (e.g., jammed safe).
    - regulatory_compliance: Unsubmitted statutory/immigration reporting.
-   - uncollected_payment: Owed payment/deposit never collected. Never apply to waived deposits, disputed charges, hotel-owed refunds, or unapproved proposed damage fees.
+   - uncollected_payment: Owed payment/deposit never collected. NEVER apply to waived deposits, disputed/contested charges that were already applied, hotel-owed refunds, or unapproved proposed damage fees.
    - minor_back_of_house: Low-impact back-of-house or daytime-only inconvenience affecting no guest right now. Never apply to guest complaints or safety events.
 
 6. SCHEDULE MENTIONS (exact verbatim excerpt in original language):
-   - Capture departure/checkout dates, check-in stay end dates, and scheduled repair/vendor visits when stated as an explicit calendar date (anchorType="explicit_calendar", parsedValue="YYYY-MM-DD"), weekday (anchorType="day_of_week", parsedValue="Saturday"), clock-time departure within that shift (anchorType="same_day", parsedValue=""), or today/tomorrow words in any language (anchorType="same_day" or "next_day", parsedValue="").
+   - Capture departure/checkout dates, check-in stay end dates, and scheduled repair/vendor visits when stated as an explicit calendar date (anchorType="explicit_calendar", parsedValue="YYYY-MM-DD"), weekday (anchorType="day_of_week", parsedValue="Saturday"), clock-time departure within that shift (e.g. "leaving 05:30" -> anchorType="same_day", parsedValue=""), or today/tomorrow words in any language (anchorType="same_day" or "next_day", parsedValue="").
 
 7. OPEN QUESTIONS:
    - Concise grounded bullets naming missing/conflicting operational details (unknown room/guest, no photos, no manager approval, missing cancellation proof, room turnover ambiguity). Use [] if none.`;
