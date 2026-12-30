@@ -1,0 +1,38 @@
+{
+  "hotel": {
+    "id": "harbor-sg",
+    "name": "Harborview Suites",
+    "timezone": "+08:00"
+  },
+  "morningDate": "2026-06-12",
+  "events": [
+    {
+      "id": "hs_01",
+      "timestamp": "2026-06-11T23:30:00+08:00",
+      "type": "deposit_issue",
+      "room": "402",
+      "guest": "Kenji Sato",
+      "description": "Deposit card failed for SGD 150. Guest asked to pay at morning front desk.",
+      "status": "unresolved"
+    },
+    {
+      "id": "hs_02",
+      "timestamp": "2026-06-12T02:15:00+08:00",
+      "type": "incident",
+      "room": "508",
+      "guest": "Robert Tan",
+      "description": "Guest called front desk reporting chest pain and tightness. Declined ambulance at the time and said he would rest and see a doctor in the morning. Needs urgent morning check.",
+      "status": "pending"
+    },
+    {
+      "id": "hs_03",
+      "timestamp": "2026-06-12T04:00:00+08:00",
+      "type": "check_in",
+      "room": "210",
+      "guest": "Nadia Aziz",
+      "description": "Smooth late arrival, keycard issued, deposit collected.",
+      "status": "resolved"
+    }
+  ],
+  "proseText": "## Night of Thu 11 Jun → morning Fri 12 Jun\n\n- 603房客人说有点呼吸困难但暂时不想叫救护车，早上务必马上确认情况。\n"
+}
